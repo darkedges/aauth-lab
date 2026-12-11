@@ -25,6 +25,16 @@ Open **http://127.0.0.1:8796**. The Biscuit lab uses 8795, so both labs can run 
 pnpm check   # behaviour, spec-conformance, reference-client interop and debug formatting tests
 ```
 
+## Proxies and signed responses (an extension)
+
+AAuth signs requests only: it says nothing about signed responses, or what a proxy may change in one. `lib/proxy.js` is the lab's answer, **an extension, not AAuth**. The origin returns its body as selective disclosure (after RFC 9901 SD-JWT), so a field can be removed without breaking its signature and the removal shows. The proxy signs what it forwards (RFC 9421, over `@status`, `content-digest` and the request's method, authority and path). A caller checks the proxy's signature, then the origin's, then **policy**: may *this* proxy remove *that* field?
+
+```sh
+node scripts/proxy-demo.mjs   # a proxy that does not sign is rejected; one that removes an allowed field is accepted; one that removes a forbidden field passes every signature and is rejected by policy
+```
+
+The signature-base code is checked against RFC 9421's own Ed25519 example (appendix B.2.6). Not wired into the web playground yet.
+
 ## How the AAuth version works
 
 Each run creates fresh Ed25519 keys and a fresh set of origins, such as `https://search.<tag>.relay.example`. Requests between parties are real `Request`/`Response` objects routed in-process to that run's handlers. Signing and verification use the official libraries:
