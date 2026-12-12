@@ -10,7 +10,8 @@
     "check": "node --test tests/*.test.mjs",
     "dev:lan": "wrangler pages dev web --ip 10.0.0.35 --port 8796",
     "deploy": "wrangler pages deploy web",
-    "live": "node scripts/live.mjs"
+    "live": "node scripts/live.mjs",
+    "services": "node services/server.js"
   },
   "dependencies": {
     "@aauth/agent": "4.1.1",
