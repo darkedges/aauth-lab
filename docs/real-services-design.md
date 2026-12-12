@@ -109,3 +109,24 @@ scenarios through the guarded lab endpoint. Declined consent and Bob are separat
 4. Replay of the live JSON in the web UI.
 
 Not claimed until seen live: concurrency of the balance check, ML-DSA, four-party.
+
+## 9. Proved live (2026-12-12)
+
+The five services run at `relay-*.zkp.au` with AuthStack's person server. One mission, approved once by a person on the person server's
+page, covered seven scenarios run from agent-chain-demo (`node aauth/run.js relay`): happy, payer_swap, forbidden, untrusted, overspend,
+retry and failure, each starting from a reset ledger. All seven behaved as expected. Not run live: ML-DSA, four-party, a requester other
+than the one who signs in (Bob), and the conformance suite (not available yet; where it disagrees with this, it wins).
+
+What the live run found, each fixed:
+
+- **AuthStack: chains of more than one hop** (pingone-authstack #315). A token issued to an intermediary was judged taken back, because
+  the intermediary has no binding. Tokens issued down a chain now record the agent the chain began with.
+- **The people file** held the example addresses, so the planner refused the real person: the `email` claim worked, the accepted-requester
+  list did not match. It is a local file, not committed.
+- **Settlement** failed after a successful reservation: each billing step asked the person server for the same person token twice in a
+  row. The client now asks once per resource and upstream; AuthStack's `error_description` is read as the reason.
+- **A 502 from a service never reached the caller**: Cloudflare replaces an origin 502 or 504 with its own page, so a failed operation is
+  now reported with a 500.
+
+Where it differs from the simulator, as designed: the budget is the clearinghouse's balance for the payer, and the mission carries the
+payer as its `account` and the scopes as its ceiling; the person server enforces those, nothing else.

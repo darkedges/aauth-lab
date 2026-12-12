@@ -129,4 +129,4 @@ As in the Biscuit lab, credits do not persist across requests. This is a teachin
 `services/` runs the same parties as real services, with AuthStack as the person server: planner, research, search, compute and the
 clearinghouse, told apart by `Host`. The design is in `docs/real-services-design.md`. `pnpm services` starts them (configuration comes
 from environment variables, see `services/config.js`; the people file is not committed). `tests/services.test.mjs` runs all five over
-HTTP-shaped requests against this lab's simulated person server. Not live yet: no deployment, no AuthStack settings, no runner.
+HTTP-shaped requests against this lab's simulated person server. Live at `relay-*.zkp.au` with AuthStack as the person server; the runner is the `relay` step of agent-chain-demo. All seven scenarios were run against it on 2026-12-12 (see the design note).
