@@ -283,8 +283,9 @@ class Clearinghouse extends Resource {
     const text = await request.text();
     let body; try { body = JSON.parse(text || '{}'); } catch { return problem('invalid_request', 'Body must be JSON', 400); }
     // /account is the one path a person's own agent calls directly. With an access server named it is four-party: the resource token is
-    // addressed to the access server and only its auth tokens are taken. The paths the operators bill through stay three-party.
-    const fourParty = path === '/account' && !!this.config.accessServer;
+    // addressed to the access server and only its auth tokens are taken. The paths the operators bill through stay three-party unless
+    // ACCESS_SERVER_FOR_BILLING is set, when they are four-party as well (the operators' calls then carry an upstream token to it).
+    const fourParty = !!this.config.accessServer && (path === '/account' || this.config.billingViaAccessServer === true);
     // Operators bill through the other paths; the person's own agent, the Assistant, asks about the account.
     const gate = await this.gate(request, text, { scope: 'billing', account: body.payer, decision: {}, trusts: caller => (path === '/account' ? caller === 'assistant' : this.trusts(caller)),
       audience: fourParty ? this.config.accessServer : undefined, issuer: fourParty ? this.config.accessServer : this.config.ps });
@@ -329,7 +330,8 @@ class Clearinghouse extends Resource {
     if (body.amount > available) return problem('insufficient_credits', `Insufficient credits: ${body.amount} requested, ${available} available`, 402, {}, { requested: body.amount, available });
     const grant = await this.sign({ iss: this.id, operation_id: body.operation_id, mission_s256: token.mission_s256, payer: token.account, provider,
       amount: body.amount, fingerprint, available_before: available, iat: now() }, 'relay-grant+jwt');
-    this.operations.set(body.operation_id, { id: body.operation_id, fingerprint, provider, payer: token.account, amount: body.amount, status: 'reserved', grant, receipt: null });
+    // `issuer` is who issued the auth token this was reserved under: the person server, or the access server when billing is four-party.
+    this.operations.set(body.operation_id, { id: body.operation_id, fingerprint, provider, payer: token.account, amount: body.amount, status: 'reserved', issuer: token.iss, grant, receipt: null });
     this.log('reserved', { operation_id: body.operation_id, provider, payer: token.account, amount: body.amount, available_before: available });
     return json({ grant, duplicate: false, status: 'reserved' });
   }

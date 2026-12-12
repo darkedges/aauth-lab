@@ -247,3 +247,13 @@ test('four-party: an access server that takes a token back is heard, and the tok
     assert.equal(again.data.error, 'revoked_jwt');
   });
 });
+
+test('four-party billing: with the switch on, the billing calls are addressed to the access server, which the simulator\'s person server cannot serve', async () => {
+  await fourParty(async (_servers, { run, state }) => {
+    // The resource token for /reserve now names the access server as its audience. The simulator's person server only knows three-party, so
+    // it refuses it: that nothing was billed shows the switch took effect (the live proof is the runner's four_party_chain scenario).
+    const result = await run('happy');
+    assert.ok(result.data.tasks.every(task => task.status === 'denied' && task.code === 'invalid_resource_token'), JSON.stringify(result.data));
+    assert.equal((await state()).accounts['alice-org'].settled, 0);
+  }, { billingViaAccessServer: true });
+});
