@@ -38,3 +38,6 @@ test-results/
 Thumbs.db
 Desktop.ini
 live/
+
+# Real people for the Relay services (the example file is committed)
+services/people.json

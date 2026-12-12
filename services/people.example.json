@@ -1,0 +1,4 @@
+[
+  { "email": "alice@example.com", "name": "Alice", "payer": "alice-org", "credits": 100 },
+  { "email": "bob@example.com", "name": "Bob", "payer": "bob-org", "credits": 100 }
+]
