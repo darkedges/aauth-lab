@@ -113,3 +113,10 @@ As in the Biscuit lab, credits do not persist across requests. This is a teachin
 ## License
 
 [MIT](LICENSE)
+
+## Real services (in progress)
+
+`services/` runs the same parties as real services, with AuthStack as the person server: planner, research, search, compute and the
+clearinghouse, told apart by `Host`. The design is in `docs/real-services-design.md`. `pnpm services` starts them (configuration comes
+from environment variables, see `services/config.js`; the people file is not committed). `tests/services.test.mjs` runs all five over
+HTTP-shaped requests against this lab's simulated person server. Not live yet: no deployment, no AuthStack settings, no runner.
