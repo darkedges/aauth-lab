@@ -1,0 +1,22 @@
+# The Relay services, run on the machine behind the tunnel (cloudflare-ssl routes relay-*.zkp.au to port 4170).
+#   cp services/people.example.json services/people.json   (then put in the real people; the file is not committed)
+#   RELAY_LAB_TOKEN=<a long random value> docker compose -f services/compose.yaml up -d --build
+# It joins a network that already exists, as the tickets and chain demos do; change the name if yours differs.
+services:
+  relay:
+    build: { context: .., dockerfile: services/Dockerfile }
+    restart: unless-stopped
+    ports: ["4170:4170"]
+    environment:
+      RELAY_LAB_TOKEN: ${RELAY_LAB_TOKEN:?set a lab token}
+      RELAY_LAB_SCENARIOS: "1"
+    volumes:
+      - relay-keys:/data
+      - ./people.json:/config/people.json:ro
+    networks: [shared]
+volumes:
+  relay-keys:
+networks:
+  shared:
+    external: true
+    name: ${RELAY_NETWORK:-authstack_default}
