@@ -96,11 +96,13 @@ class Resource extends Party {
     const signature = await verifySignature({ method: 'POST', authority: new URL(request.url).host, path: '/revoke', headers: request.headers, body: text },
       { requireContentDigest: true, supportedAlgorithms: [SIGNING_ALG] });
     if (!signature.verified || signature.keyType !== 'jwks_uri') return problem('invalid_signature', 'Revocations are signed by the person server', 401);
-    const outcome = await applyRevocation({ id: signature.jwks_uri.id, dwk: signature.jwks_uri.dwk }, text, { store: this.revocation, issuers: [this.config.ps] });
+    const outcome = await applyRevocation({ id: signature.jwks_uri.id, dwk: signature.jwks_uri.dwk }, text, { store: this.revocation, issuers: [this.config.ps, ...(this.config.accessServer ? [this.config.accessServer] : [])] });
     this.log('revocation', { status: revocationResponse(outcome).status });
     return revocationResponse(outcome);
   }
-  async gate(request, text, { scope, account, decision }) {
+  // `audience`: whom the resource token is addressed to when it is not the person server (an access server, four-party).
+  // `issuer`: who has to have signed the auth token. The three-party paths take the person server's, the four-party path the access server's.
+  async gate(request, text, { scope, account, decision, audience, issuer, trusts = caller => this.trusts(caller) }) {
     const url = new URL(request.url);
     const signature = await verifySignature({ method: request.method, authority: url.host, path: url.pathname, headers: request.headers, body: text });
     if (!signature.verified) {
@@ -118,18 +120,22 @@ class Resource extends Party {
     if (token.type === 'agent') {
       const caller = this.partyNameOf(token.iss);
       const rows = [row('RFC 9421 HTTP signature verifies', true, 'HTTP signature'), row(`agent token: ${token.sub}`, true, 'agent provider'),
-        row(`trusts_caller(${PARTIES[caller] ?? token.iss}, ${this.label})`, this.trusts(caller), `${this.label} policy`)];
+        row(`trusts_caller(${PARTIES[caller] ?? token.iss}, ${this.label})`, trusts(caller), `${this.label} policy`)];
       decision.identity_rows = rows;
-      if (!this.trusts(caller)) {
+      if (!trusts(caller)) {
         Object.assign(decision, { phase: 'identity', permitted: false, rows, summary: `${this.label} does not trust ${PARTIES[caller] ?? token.iss} as a caller; no person server was contacted.` });
         return { response: problem('denied', `${this.label} does not accept calls from ${token.iss}`, 403) };
       }
       return { response: problem('person_token_required', 'Present a person token', 401, { 'aauth-requirement': buildAAuthHeader('person-token') }) };
     }
     if (token.type === 'person') {
-      const resourceToken = await createResourceToken({ resource: this.id, audience: token.iss, presentedToken: token, agentJkt: signature.thumbprint,
+      const resourceToken = await createResourceToken({ resource: this.id, audience: audience ?? token.iss, presentedToken: token, agentJkt: signature.thumbprint,
         scope, ...(account ? { account } : {}), kid: this.kid, alg: SIGNING_ALG }, (payload, header) => new SignJWT(payload).setProtectedHeader(header).sign(this.issuerKey));
       return { response: problem('auth_token_required', 'Present an auth token', 401, { 'aauth-requirement': buildAAuthHeader('auth-token', { resourceToken }) }) };
+    }
+    if (issuer && token.iss !== issuer) {
+      Object.assign(decision, { phase: 'verification', permitted: false, summary: `${this.label} accepts auth tokens from ${issuer} here, not from ${token.iss}` });
+      return { response: problem('denied', `Auth tokens from ${issuer} only`, 403) };
     }
     if (token.ps !== this.config.ps) {
       Object.assign(decision, { phase: 'verification', permitted: false, summary: `${this.label} accepts auth tokens from ${this.config.ps} only` });
@@ -276,11 +282,23 @@ class Clearinghouse extends Resource {
     const path = new URL(request.url).pathname;
     const text = await request.text();
     let body; try { body = JSON.parse(text || '{}'); } catch { return problem('invalid_request', 'Body must be JSON', 400); }
-    const gate = await this.gate(request, text, { scope: 'billing', account: body.payer, decision: {} });
+    // /account is the one path a person's own agent calls directly. With an access server named it is four-party: the resource token is
+    // addressed to the access server and only its auth tokens are taken. The paths the operators bill through stay three-party.
+    const fourParty = path === '/account' && !!this.config.accessServer;
+    // Operators bill through the other paths; the person's own agent, the Assistant, asks about the account.
+    const gate = await this.gate(request, text, { scope: 'billing', account: body.payer, decision: {}, trusts: caller => (path === '/account' ? caller === 'assistant' : this.trusts(caller)),
+      audience: fourParty ? this.config.accessServer : undefined, issuer: fourParty ? this.config.accessServer : this.config.ps });
     if (gate.response) return gate.response;
     const { token, thumbprint } = gate;
     // The person server has already checked the mission and that the payer is the one the person named; this checks the account is real.
     if (!token.mission_s256 || !this.credits.has(token.account)) return problem('denied', 'Clearinghouse: the token is not for a mission paying from a known account', 403);
+    // A person is known here by the person server and the identifier it gave them at this resource, together: (ps, sub). A four-party
+    // token's `iss` is the access server, so `iss` and `sub` alone would not say which person server vouches for them.
+    if (path === '/account') {
+      const { accounts } = this.snapshot();
+      this.log('account', { payer: token.account, issuer: token.iss, ps: token.ps });
+      return json({ account: token.account, ...accounts[token.account], person: { ps: token.ps, sub: token.sub }, issuer: token.iss, four_party: fourParty });
+    }
     let provider;
     try { provider = await this.provider(body.provider_assertion, thumbprint, path, body.operation_id); }
     catch (error) { return problem('invalid_request', error.message, 400); }
