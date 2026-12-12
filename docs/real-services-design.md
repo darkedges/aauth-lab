@@ -130,3 +130,11 @@ What the live run found, each fixed:
 
 Where it differs from the simulator, as designed: the budget is the clearinghouse's balance for the payer, and the mission carries the
 payer as its `account` and the scopes as its ceiling; the person server enforces those, nothing else.
+
+### Demo users and a refused requester (2026-12-12)
+
+The run is no longer made by one administrator account. agent-chain-demo's Terraform creates two users with an agent each: `alice.relay`
+(`alice-assistant`), the only person in `services/people.json`, which Terraform also writes, and `bob.relay` (`bob-assistant`), whom the
+planner does not accept. An agent acts for one person at a time, so sharing one agent made the second person's approval fail with
+"This agent already acts for someone else". Run live with the workflow input `requester` = bob: Bob approved the mission, the planner
+refused with 403 `denied` before delegating anything, and no credits moved. The seven-scenario run on Alice's own agent is not yet seen.
