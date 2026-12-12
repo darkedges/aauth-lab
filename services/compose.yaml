@@ -12,6 +12,7 @@ services:
       RELAY_LAB_SCENARIOS: "1"
       # Four-party: the clearinghouse's /account takes auth tokens from this access server (an AuthStack issuer). Empty: three-party only.
       ACCESS_SERVER: ${ACCESS_SERVER:-}
+      ACCESS_SERVER_FOR_BILLING: ${ACCESS_SERVER_FOR_BILLING:-}
     volumes:
       - relay-keys:/data
       - ./people.json:/config/people.json:ro

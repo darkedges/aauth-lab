@@ -10,6 +10,9 @@ export function configFrom(env = process.env) {
     ps: env.PERSON_SERVER ?? 'https://person.zkp.au',
     // The clearinghouse's own access server (four-party AAuth). Absent: it is a three-party resource only, as before.
     accessServer: env.ACCESS_SERVER || undefined,
+    // With an access server named, also bill through it: /reserve, /settle and /release (called by the operators, each on a chained token)
+    // become four-party too. Off by default, so the three-party scenarios do not change.
+    billingViaAccessServer: env.ACCESS_SERVER_FOR_BILLING === 'true',
     assistantProvider: env.ASSISTANT_PROVIDER ?? 'https://agents.zkp.au',
     hosts: Object.fromEntries(NAMES.map(name => [name, env[`RELAY_HOST_${name.toUpperCase()}`] ?? `relay-${name}.zkp.au`])),
     dataDir: env.RELAY_DATA_DIR,

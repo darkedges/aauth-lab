@@ -150,3 +150,12 @@ pass a chained call through an access server, and they take its tokens only. Rev
 A person is known to a four-party resource by `(ps, sub)`, not `(iss, sub)`: `iss` is the access server. `/account` returns both so the
 difference is visible. Tests (`tests/services.test.mjs`) use a stand-in access server that signs what AuthStack's would, since the
 simulator's person server does not speak four-party; the real flow is proved live by the runner's `four_party` scenario.
+
+### Billing through the access server too (ACCESS_SERVER_FOR_BILLING)
+
+With `ACCESS_SERVER` and `ACCESS_SERVER_FOR_BILLING=true`, `/reserve`, `/settle` and `/release` are four-party as well: each operator calls the
+clearinghouse as an agent with an upstream token, the person server forwards it to the access server, and the clearinghouse takes only the
+access server's auth tokens there. Each reserved operation records the `issuer` of the token it was reserved under (in `/lab/state`), so a run
+can show which party issued it. The operator's identity at the clearinghouse still comes from its own signed billing assertion, not from the
+auth token's `iss`. The simulator's person server does not speak four-party, so the tests only show that the switch takes effect; the
+live proof is the runner's `four_party_chain` scenario. Off by default so the three-party scenarios do not change.
