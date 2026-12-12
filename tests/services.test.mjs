@@ -129,3 +129,11 @@ test('each party publishes its metadata and keys; resources name a revocation en
     }
   });
 });
+
+test('an operator asks the person server for a person token once per resource and upstream, not once per call', async () => {
+  await withServices(async ({ run, lab }) => {
+    assert.equal((await run('happy')).status, 200);
+    const asked = lab.parties.ps.log.filter(entry => entry.type === 'person_token').map(entry => `${entry.agent}|${entry.resource}|${entry.chained}`);
+    assert.equal(new Set(asked).size, asked.length, `a person token was asked for twice: ${asked}`);
+  });
+});

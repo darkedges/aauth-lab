@@ -10,6 +10,9 @@ export class AgentClient {
   constructor({ ps, agentToken, signingKey, signingPublic, record = () => {}, personTokens = new Map() }) {
     Object.assign(this, { ps, agentToken, signingKey, signingPublic, record, personTokens });
     this.authTokens = new Map();
+    // A person token is for one resource and one agent key, and lasts a while: ask once, not once per call. Asking twice with the same
+    // content in the same second also looks like a replay to the person server.
+    this.issuedPersonTokens = new Map();
     this.metadata = null;
   }
   async endpoints() {
@@ -26,6 +29,8 @@ export class AgentClient {
       signingKey: this.signingKey, signatureKey: { type: 'jwt', jwt: token } });
     const text = await response.text();
     let data; try { data = JSON.parse(text); } catch { data = text; }
+    // AuthStack says error_description where the simulator said detail.
+    if (data && typeof data === 'object' && data.detail === undefined && data.error_description) data.detail = data.error_description;
     const header = response.headers.get('aauth-requirement');
     const requirement = header ? requirementOf(header) : null;
     this.record({ step, url, method, status: response.status, requirement: requirement?.requirement ?? null });
@@ -52,11 +57,15 @@ export class AgentClient {
     if (identity.requirement?.requirement !== 'person-token') return { ...identity, record, boundary: url };
     const endpoints = await this.endpoints();
     record.person_token = upstream ? undefined : this.personTokens.get(url);
+    const personKey = `${url}|${upstream ?? mission ?? ''}`;
+    const remembered = this.issuedPersonTokens.get(personKey);
+    if (!record.person_token && remembered && decodeJwt(remembered).exp - now() > 30) record.person_token = remembered;
     if (!record.person_token) {
       const person = await this.send(endpoints.person_token_endpoint, { token: agentToken, step: 'person_token_request',
         body: { resource: url, ...(upstream ? { upstream_token: upstream } : mission ? { mission_s256: mission } : {}), ...(loginHint ? { login_hint: loginHint } : {}) } });
       if (person.status !== 200) return { ...person, record, boundary: 'ps' };
       record.person_token = person.data.person_token;
+      this.issuedPersonTokens.set(personKey, record.person_token);
     }
     const challenge = await this.send(`${url}${path}`, { body, token: record.person_token, step: 'person_token_call' });
     if (challenge.requirement?.requirement !== 'auth-token') return { ...challenge, record, boundary: url };
