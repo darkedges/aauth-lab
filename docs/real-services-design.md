@@ -138,3 +138,15 @@ The run is no longer made by one administrator account. agent-chain-demo's Terra
 planner does not accept. An agent acts for one person at a time, so sharing one agent made the second person's approval fail with
 "This agent already acts for someone else". Run live with the workflow input `requester` = bob: Bob approved the mission, the planner
 refused with 403 `denied` before delegating anything, and no credits moved. Alice, on her own agent, then ran all seven scenarios from one mission and every one behaved as expected.
+
+## 10. Four-party: the clearinghouse behind its own access server
+
+The clearinghouse can have its own policy server (an access server, an AuthStack issuer on `relay-access.zkp.au`). With `ACCESS_SERVER`
+set, `POST /account` (a person's own agent asking about their payer account) is four-party: the resource token's `aud` is the access
+server, the person server (not the agent) asks it for the auth token, and only an auth token whose `iss` is that access server is taken
+there. `/reserve`, `/settle` and `/release`, which the operators call under a chain, stay three-party: the person server does not yet
+pass a chained call through an access server, and they take its tokens only. Revocations are accepted from the access server too.
+
+A person is known to a four-party resource by `(ps, sub)`, not `(iss, sub)`: `iss` is the access server. `/account` returns both so the
+difference is visible. Tests (`tests/services.test.mjs`) use a stand-in access server that signs what AuthStack's would, since the
+simulator's person server does not speak four-party; the real flow is proved live by the runner's `four_party` scenario.

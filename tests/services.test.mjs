@@ -139,3 +139,111 @@ test('an operator asks the person server for a person token once per resource an
     assert.equal(new Set(asked).size, asked.length, `a person token was asked for twice: ${asked}`);
   });
 });
+
+// ---- four-party: the clearinghouse's /account takes auth tokens from an access server ------------------------------------------
+
+import { SignJWT, exportJWK, generateKeyPair } from 'jose';
+import { SIGNING_ALG, TOKEN_TYP } from '@aauth/resource';
+
+/** A stand-in access server: it publishes its metadata and keys, and signs the auth tokens a real one (AuthStack) would. */
+async function accessServer(host) {
+  const { privateKey, publicKey } = await generateKeyPair(SIGNING_ALG, { extractable: true });
+  const jwks = { keys: [{ ...(await exportJWK(publicKey)), kid: 'as-1', alg: SIGNING_ALG, use: 'sig' }] };
+  const id = `https://${host}`;
+  const documents = new Map([[`${id}/.well-known/aauth-access.json`, { issuer: id, jwks_uri: `${id}/jwks`, auth_token_endpoint: `${id}/aauth/token` }], [`${id}/jwks`, jwks]]);
+  /** What the person server would have the access server sign for this resource token, as an agent's `forge` hook. */
+  const forge = (ps, over = {}) => async (resourceToken, personToken) => {
+    const person = (await import('jose')).decodeJwt(personToken);
+    const seconds = Math.floor(Date.now() / 1000);
+    return new SignJWT({ iss: id, dwk: 'aauth-access.json', aud: resourceToken.iss, ps, sub: resourceToken.sub, scope: resourceToken.scope, account: resourceToken.account,
+      mission_s256: resourceToken.mission_s256, cnf: person.cnf, jti: `as-${seconds}-${Math.random()}`, iat: seconds, exp: seconds + 600, ...over })
+      .setProtectedHeader({ alg: SIGNING_ALG, typ: TOKEN_TYP.auth, kid: 'as-1' }).sign(privateKey);
+  };
+  return { id, documents, forge };
+}
+
+const withAccessServers = async (work, hosts = ['access.svc.relay.example']) => {
+  const servers = await Promise.all(hosts.map(accessServer));
+  const upstream = globalThis.fetch;
+  globalThis.fetch = async (input, init) => {
+    const url = String(input instanceof Request ? input.url : input);
+    for (const server of servers) if (server.documents.has(url)) return Response.json(server.documents.get(url));
+    return upstream(input, init);
+  };
+  try { await work(servers); } finally { globalThis.fetch = upstream; }
+};
+
+test('three-party: /account tells a person their own account, keyed by the person server and the identifier it gave them', async () => {
+  await withServices(async ({ client, id, mission, lab }) => {
+    const result = await client.call(id('clearinghouse'), '/account', { payer: ALICE.payer }, { mission });
+    assert.equal(result.status, 200, JSON.stringify(result.data));
+    assert.equal(result.data.account, 'alice-org');
+    assert.equal(result.data.credits, 100);
+    assert.equal(result.data.person.ps, lab.parties.ps.id);
+    assert.ok(result.data.person.sub);
+    assert.equal(result.data.issuer, lab.parties.ps.id);
+    assert.equal(result.data.four_party, false);
+  });
+});
+
+const AS_HOST = 'access.svc.relay.example';
+const fourParty = (work, overrides = {}) => withAccessServers(async servers => {
+  await withServices(work.bind(null, servers), { accessServer: `https://${AS_HOST}`, ...overrides });
+}, [AS_HOST, 'other-access.svc.relay.example']);
+
+test('four-party: with an access server named, the resource token is addressed to it and its auth token is taken', async () => {
+  await fourParty(async ([as], { client, id, mission, lab }) => {
+    let sawAudience;
+    const forge = as.forge(lab.parties.ps.id);
+    const result = await client.call(id('clearinghouse'), '/account', { payer: ALICE.payer },
+      { mission, forge: async (resourceToken, personToken) => { sawAudience = resourceToken.aud; return forge(resourceToken, personToken); } });
+    assert.equal(sawAudience, as.id, 'the resource token names the access server as its audience');
+    assert.equal(result.status, 200, JSON.stringify(result.data));
+    assert.equal(result.data.issuer, as.id);
+    assert.equal(result.data.four_party, true);
+    // The person is the person server's, with the identifier it gave them here: not the access server's.
+    assert.equal(result.data.person.ps, lab.parties.ps.id);
+  });
+});
+
+test('four-party: an access server it was not told about is refused, even with a valid signature', async () => {
+  await fourParty(async ([, other], { client, id, mission, lab }) => {
+    const result = await client.call(id('clearinghouse'), '/account', { payer: ALICE.payer }, { mission, forge: other.forge(lab.parties.ps.id) });
+    assert.equal(result.status, 403);
+    assert.equal(result.data.error, 'denied');
+  });
+});
+
+test('four-party: a token naming another person server is refused', async () => {
+  await fourParty(async ([as], { client, id, mission }) => {
+    const result = await client.call(id('clearinghouse'), '/account', { payer: ALICE.payer }, { mission, forge: as.forge('https://some-other-ps.example') });
+    assert.equal(result.status, 403);
+  });
+});
+
+test('four-party: the paths the operators bill through still take the person server\'s tokens only', async () => {
+  await fourParty(async ([as], { run, state }) => {
+    // The whole chain still works, with the access server configured: /reserve, /settle and /release are three-party.
+    const result = await run('happy');
+    assert.equal(result.status, 200, JSON.stringify(result.data));
+    assert.equal((await state()).accounts['alice-org'].settled, 5 + 10 + 25);
+  });
+});
+
+test('four-party: an access server that takes a token back is heard, and the token stops working', async () => {
+  await fourParty(async ([as], { client, id, parties, mission, lab }) => {
+    const clearinghouse = parties.clearinghouse;
+    let authToken;
+    const forge = as.forge(lab.parties.ps.id);
+    const first = await client.call(id('clearinghouse'), '/account', { payer: ALICE.payer }, { mission, forge: async (r, p) => (authToken = await forge(r, p)) });
+    assert.equal(first.status, 200);
+    // Revoking is signed by the access server (dwk aauth-access.json); the lab's stand-in cannot sign HTTP requests, so apply it directly.
+    const { applyRevocation } = await import('@aauth/resource');
+    const { jti, exp } = (await import('jose')).decodeJwt(authToken);
+    const outcome = await applyRevocation({ id: as.id, dwk: 'aauth-access.json' }, JSON.stringify({ jti, exp }), { store: clearinghouse.revocation, issuers: [clearinghouse.config.ps, clearinghouse.config.accessServer] });
+    assert.equal(outcome.ok, true);
+    const again = await client.call(id('clearinghouse'), '/account', { payer: ALICE.payer }, { mission, forge: async () => authToken });
+    assert.equal(again.status, 401);
+    assert.equal(again.data.error, 'revoked_jwt');
+  });
+});

@@ -8,6 +8,8 @@ export function configFrom(env = process.env) {
   const people = env.RELAY_PEOPLE_FILE ? JSON.parse(readFileSync(env.RELAY_PEOPLE_FILE, 'utf8')) : [];
   return {
     ps: env.PERSON_SERVER ?? 'https://person.zkp.au',
+    // The clearinghouse's own access server (four-party AAuth). Absent: it is a three-party resource only, as before.
+    accessServer: env.ACCESS_SERVER || undefined,
     assistantProvider: env.ASSISTANT_PROVIDER ?? 'https://agents.zkp.au',
     hosts: Object.fromEntries(NAMES.map(name => [name, env[`RELAY_HOST_${name.toUpperCase()}`] ?? `relay-${name}.zkp.au`])),
     dataDir: env.RELAY_DATA_DIR,
