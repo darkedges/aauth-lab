@@ -203,7 +203,11 @@ class Operator extends Resource {
     }
     const receipt = await this.sign({ iss: this.id, operation_id: body.operation_id, provider: this.name, grant_hash: await digest(grant), result: 'completed', iat: now() }, 'relay-receipt+jwt');
     const settle = await this.billing('/settle', upstream, { operation_id: body.operation_id, receipt, payer: token.account });
-    if (settle.status !== 200) { this.log('denied', { action, operation_id: body.operation_id, detail: settle.data?.detail }); return problem('server_error', 'Settlement failed', 500); }
+    if (settle.status !== 200) {
+      const why = settle.data?.detail ?? settle.data?.error ?? `HTTP ${settle.status}`;
+      this.log('denied', { action, operation_id: body.operation_id, step: 'settle', status: settle.status, boundary: settle.boundary, error: settle.data?.error, detail: why });
+      return problem('server_error', `Settlement failed (HTTP ${settle.status}, ${settle.boundary === 'ps' ? 'the person server' : 'the clearinghouse'}): ${why}`, 500);
+    }
     this.log('settled', { action, operation_id: body.operation_id, amount: body.amount, payer: token.account });
     const tasks = this.name === 'research' ? await this.researchDelegates(token, upstream, body) : [];
     return json({ status: 'settled', operation_id: body.operation_id, tasks });
