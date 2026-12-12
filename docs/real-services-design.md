@@ -128,5 +128,10 @@ What the live run found, each fixed:
 - **A 502 from a service never reached the caller**: Cloudflare replaces an origin 502 or 504 with its own page, so a failed operation is
   now reported with a 500.
 
+- **Ending the mission did not reach the planner's last token** (pingone-authstack #316). The person server told resources about only the
+  first 100 tokens a mission had issued, and seven scenarios issue about 150. It tells up to 1000 now. After the fix, one run
+  (`person`, `relay`, `withdraw`) passed all seven scenarios, and after the mission was ended on the person server's page the planner
+  refused the last auth token with `revoked_jwt`.
+
 Where it differs from the simulator, as designed: the budget is the clearinghouse's balance for the payer, and the mission carries the
 payer as its `account` and the scopes as its ceiling; the person server enforces those, nothing else.
