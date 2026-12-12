@@ -199,7 +199,8 @@ class Operator extends Resource {
     if (body.simulate_failure && this.config.labScenarios) {
       await this.billing('/release', upstream, { operation_id: body.operation_id, payer: token.account });
       this.log('released', { action, operation_id: body.operation_id });
-      return problem('operation_failed', 'Simulated operation failed; reservation released', 502);
+      // 500, not 502: Cloudflare swaps an origin 502 or 504 for its own error page, which hides this body from the caller.
+      return problem('operation_failed', 'Simulated operation failed; reservation released', 500);
     }
     const receipt = await this.sign({ iss: this.id, operation_id: body.operation_id, provider: this.name, grant_hash: await digest(grant), result: 'completed', iat: now() }, 'relay-receipt+jwt');
     const settle = await this.billing('/settle', upstream, { operation_id: body.operation_id, receipt, payer: token.account });

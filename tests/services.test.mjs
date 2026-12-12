@@ -90,6 +90,8 @@ test('failure: a failed operation releases its reservation and charges nothing',
   await withServices(async ({ run, state }) => {
     const search = flatten((await run('failure')).data.tasks).find(task => task.provider === 'search');
     assert.deepEqual([search.status, search.code], ['denied', 'operation_failed']);
+    // Not a 502 or 504: Cloudflare replaces those with its own page, and the caller never sees the reason.
+    assert.equal(search.http_status, 500);
     const ledger = await state();
     assert.equal(ledger.balances.search, 0);
     assert.ok(ledger.operations.some(operation => operation.provider === 'search' && operation.status === 'released'));
