@@ -1,6 +1,6 @@
 # The Relay lab as real services (design, for review)
 
-Status: proposed. Nothing here is built. Decisions for the reader are in section 7.
+Status: decided in review (2026-12-12), not yet built. The decisions are in section 7.
 
 ## 1. What changes and what does not
 
@@ -93,13 +93,13 @@ made them; the runner stitches the log together by operation id.
 Cost of approvals: one mission per runner session, not per scenario, and the runner resets the clearinghouse balance between
 scenarios through the guarded lab endpoint. Declined consent and Bob are separate sessions.
 
-## 7. Decisions needed
+## 7. Decisions (made in review)
 
-1. Budget as the clearinghouse's balance for the payer (section 4), or ask AuthStack to carry a budget member after all.
-2. Host names: `relay-*` on `zkp.au` (recommended), or reuse `planner` and `search` and retire the chain demo's hosts.
-3. Runner in agent-chain-demo (recommended) or a second workflow in this repo.
-4. One mission per session with balance resets (recommended), or one per scenario (more clicks, cleaner isolation).
-5. Copy and adapt the handlers (recommended) or refactor `relay.js` so both modes share them.
+1. Budget is the clearinghouse's own balance for the payer account, until conformance testing needs the mission to carry it.
+2. Host names are `relay-*` on `zkp.au`. The cost is five reserved-host entries and one path-limited ingress rule each in cloudflare-ssl, plus the AuthStack lists; `planner.zkp.au` and `search.zkp.au` stay with the chain proof.
+3. The runner lives in agent-chain-demo.
+4. One mission per session, with balance resets between scenarios.
+5. The handlers are copied and adapted, not refactored out of `relay.js`.
 
 ## 8. Order of building, if agreed
 
@@ -127,6 +127,11 @@ What the live run found, each fixed:
   row. The client now asks once per resource and upstream; AuthStack's `error_description` is read as the reason.
 - **A 502 from a service never reached the caller**: Cloudflare replaces an origin 502 or 504 with its own page, so a failed operation is
   now reported with a 500.
+
+- **Ending the mission did not reach the planner's last token** (pingone-authstack #316). The person server told resources about only the
+  first 100 tokens a mission had issued, and seven scenarios issue about 150. It tells up to 1000 now. After the fix, one run
+  (`person`, `relay`, `withdraw`) passed all seven scenarios, and after the mission was ended on the person server's page the planner
+  refused the last auth token with `revoked_jwt`.
 
 Where it differs from the simulator, as designed: the budget is the clearinghouse's balance for the payer, and the mission carries the
 payer as its `account` and the scopes as its ceiling; the person server enforces those, nothing else.
