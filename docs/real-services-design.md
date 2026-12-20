@@ -164,3 +164,14 @@ access server's auth tokens there. Each reserved operation records the `issuer` 
 can show which party issued it. The operator's identity at the clearinghouse still comes from its own signed billing assertion, not from the
 auth token's `iss`. The simulator's person server does not speak four-party, so the tests only show that the switch takes effect; the
 live proof is the runner's `four_party_chain` scenario. Off by default so the three-party scenarios do not change.
+
+## 11. An agent whose key is ML-DSA-65 (2026-12-21)
+
+The services take an agent whose key is ML-DSA-65 only with **Node 24.7 or later** (the signature is checked through WebCrypto) and **`@hellocoop/httpsig` 2.8 or later**. With
+2.6.0, which the services ran before, a request signed with ML-DSA-65 is answered `unsupported_algorithm` (checked), so the planner would have refused the agent at the first hop.
+The services' image is now `node:24-alpine`, the libraries are `@hellocoop/httpsig` 2.8.0 and `@aauth/resource` 3.2.0 (the versions agent-chain-demo runs), and
+`tests/ml-dsa.test.mjs` guards it. The operators still sign with Ed25519; only the agent at the head of the chain changes. The lab's in-process simulator (`lib/relay.js`)
+still assumes Ed25519 keys (`cnf.jwk.x`) and is not changed: the ML-DSA run is against the real services and AuthStack's person server only.
+
+Run it with `make relay-ml-dsa` in agent-chain-demo after rebuilding the services. **Not claimed until seen live.**
+

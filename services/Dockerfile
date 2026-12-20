@@ -1,4 +1,5 @@
-FROM node:22-alpine
+# Node 24: an agent whose key is ML-DSA-65 is verified through WebCrypto, which has it from Node 24.7.
+FROM node:24-alpine
 WORKDIR /app
 COPY package.json ./
 RUN npm install --omit=dev --ignore-scripts --no-audit --no-fund

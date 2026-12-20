@@ -12,11 +12,11 @@ importers:
         specifier: 4.1.1
         version: 4.1.1
       '@aauth/resource':
-        specifier: 3.0.0
-        version: 3.0.0
+        specifier: 3.2.0
+        version: 3.2.0
       '@hellocoop/httpsig':
-        specifier: 2.6.0
-        version: 2.6.0
+        specifier: 2.8.0
+        version: 2.8.0
       jose:
         specifier: 6.2.13
         version: 6.2.13
@@ -66,8 +66,8 @@ packages:
   '@aauth/protocol@2.0.0':
     resolution: {integrity: sha512-xoAJfZnwgEZ21wFZYI6tNEvmKhTgKv4+ETkxP8knZsMaVOz42MXV9lvyPOGXCnZy+qu1Z3XQxXEsD82blPTqrg==}
 
-  '@aauth/resource@3.0.0':
-    resolution: {integrity: sha512-M5AVghZJhoEgxi5/xVdTlGEvD8hXT+/0PJQ1wylRLqFqTiJdf1VEJZEFHAT8aGMFrxB/rKmMx+nVa7xOZhCepw==}
+  '@aauth/resource@3.2.0':
+    resolution: {integrity: sha512-uxODjnr3FIXEczPvzseOmseXPprSc7KgR8V1av1mRrJqOiu8fpdUZj93Ok/VO88gB/cy2bYmg/X4TPLi60100w==}
 
   '@cloudflare/kv-asset-handler@0.5.0':
     resolution: {integrity: sha512-jxQYkj8dSIzc0cD6cMMNdOc1UVjqSqu8BZdor5s8cGjW2I8BjODt/kWPVdY+u9zj3ms75Q5qaZgnxUad83+eAg==}
@@ -275,8 +275,8 @@ packages:
     cpu: [x64]
     os: [win32]
 
-  '@hellocoop/httpsig@2.6.0':
-    resolution: {integrity: sha512-LS/teUB0LsbMJwTlYX2MlUs/P6GrJISuvYGeiRmIROyY7MACc32RdHHd9/UOpWNBnrfhs7RnYRT5VSjfZsIF4g==}
+  '@hellocoop/httpsig@2.8.0':
+    resolution: {integrity: sha512-+nWEMw+n05X8JIbhRa16u4oovmkCC5zxuTZW/wgakCf+L9zEEXoxmD5Pdu1b1tSP6YdjNG1fhAEmpxWF+LiCpg==}
     engines: {node: '>=18'}
 
   '@img/colour@1.1.0':
@@ -655,7 +655,7 @@ snapshots:
   '@aauth/agent@4.1.1':
     dependencies:
       '@aauth/protocol': 2.0.0
-      '@hellocoop/httpsig': 2.6.0
+      '@hellocoop/httpsig': 2.8.0
 
   '@aauth/hardware-keys-darwin-arm64@1.0.0':
     optional: true
@@ -688,12 +688,13 @@ snapshots:
 
   '@aauth/protocol@2.0.0':
     dependencies:
-      '@hellocoop/httpsig': 2.6.0
+      '@hellocoop/httpsig': 2.8.0
 
-  '@aauth/resource@3.0.0':
+  '@aauth/resource@3.2.0':
     dependencies:
       '@aauth/interaction-code': 0.1.1
       '@aauth/protocol': 2.0.0
+      '@hellocoop/httpsig': 2.8.0
       jose: 6.2.13
 
   '@cloudflare/kv-asset-handler@0.5.0': {}
@@ -806,7 +807,7 @@ snapshots:
   '@esbuild/win32-x64@0.28.2':
     optional: true
 
-  '@hellocoop/httpsig@2.6.0': {}
+  '@hellocoop/httpsig@2.8.0': {}
 
   '@img/colour@1.1.0': {}
 
